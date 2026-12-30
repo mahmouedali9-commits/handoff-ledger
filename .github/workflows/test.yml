@@ -14,3 +14,5 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
       - run: PYTHONPATH=src python -m unittest discover -s tests -v
+      - name: Run offline quickstart self-test
+        run: python -B examples/quickstart/test_demo.py .
