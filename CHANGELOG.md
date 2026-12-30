@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.0 (release candidate; pending review)
+
+- Standalone English/Arabic mobile HTML dashboard from one verified SQLite snapshot.
+- Status and participant filters, text search, role and review details, next action and event timeline.
+- Optional exact checkpoint verification, non-overwriting private report creation, escaped dynamic data and restrictive CSP. No schema changes or network server.
+
 ## 0.2.0 — 2026-12-30
 
 - SQLite schema version 3 and explicit atomic upgrade from the unversioned 0.1.0 schema, requiring a verified non-overwriting backup. Legacy writes fail closed without auto-migrating.
