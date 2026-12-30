@@ -14,6 +14,8 @@ It is not an agent messaging service, identity provider, or permission system.
 
 ## Quick start
 
+[Offline quickstart and self-test](examples/quickstart/)
+
 Python 3.10+, standard library only. From this directory:
 
 ```sh
