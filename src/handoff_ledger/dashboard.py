@@ -15,12 +15,14 @@ from .storage import check_schema, check_supported, verify_physical, reject_side
 LABELS = {
     "en": {
         "title": "Handoff dashboard", "snapshot": "Verified local snapshot",
-        "warning": "Read-only export, not live. Actor labels are not authenticated. This file contains task data; keep it private.",
+        "warning": "Read-only export, not live. Actor labels are not authenticated. Keep this full file private. Filters only change the view. Share only with people authorized to see all tasks.",
         "anchor": "External checkpoint matched", "noanchor": "No independent checkpoint supplied",
         "tasks": "Tasks", "events": "Events", "open": "Open", "total": "Total",
         "assigned": "Assigned", "in_review": "In review", "changes_requested": "Changes requested",
         "awaiting_approval": "Awaiting approval", "approved": "Approved · pending completion", "completed": "Completed", "cancelled": "Cancelled",
         "waiting": "Waiting on", "reset": "Clear filters",
+        "queue": "Awaiting owner approval", "owners": "All owners", "any": "All tasks",
+        "more": "More filters",
         "search": "Search tasks and notes", "status": "Status", "actor": "Participant",
         "all": "All", "shown": "Visible tasks", "empty": "No tasks match your filters.",
         "executor": "Executor", "reviewer": "Reviewer", "owner": "Owner",
@@ -32,12 +34,14 @@ LABELS = {
     },
     "ar": {
         "title": "لوحة متابعة التكليفات", "snapshot": "لقطة محلية متحقق منها",
-        "warning": "عرض للقراءة فقط، وليس تحديثًا مباشرًا. أسماء الأدوار غير موثّقة الهوية. يحتوي الملف على بيانات التكليفات؛ احفظه بخصوصية.",
+        "warning": "عرض للقراءة فقط، وليس تحديثًا مباشرًا. أسماء الأدوار غير موثّقة الهوية. الملف الكامل خاص. التصفية للعرض فقط. لا تشاركه إلا مع المصرح لهم برؤية جميع المهام.",
         "anchor": "تطابق المرجع الخارجي", "noanchor": "لم يُقدَّم مرجع خارجي مستقل",
         "tasks": "التكليفات", "events": "الأحداث", "open": "مفتوح", "total": "الإجمالي",
         "assigned": "مُكلّف", "in_review": "قيد المراجعة", "changes_requested": "مطلوب تعديل",
         "awaiting_approval": "بانتظار الاعتماد", "approved": "معتمد بانتظار الإكمال", "completed": "مكتمل", "cancelled": "ملغى",
         "waiting": "المنتظر منه الإجراء", "reset": "مسح الفلاتر",
+        "queue": "بانتظار اعتماد المالك", "owners": "كل المالكين", "any": "كل المهام",
+        "more": "فلاتر إضافية",
         "search": "ابحث في التكليفات والملاحظات", "status": "الحالة", "actor": "المشارك",
         "all": "الكل", "shown": "التكليفات الظاهرة", "empty": "لا توجد تكليفات مطابقة للفلاتر.",
         "executor": "المنفذ", "reviewer": "المراجع", "owner": "المعتمد",
@@ -61,6 +65,8 @@ header .muted{color:#d3dfe8}.warn{padding:.85rem;background:#fff4d6;border:1px s
 .metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:.65rem;margin:1rem 0}
 .metric,article,.filter{background:white;border:1px solid #dbe3ea;border-radius:12px;padding:.85rem;min-width:0}
 .metric strong{display:block;font-size:1.6rem;color:#132b40}
+.advanced{grid-column:1/-1;min-width:0}.advanced>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:.75rem}
+.advanced summary{min-height:44px}
 .filter{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:.75rem;margin-bottom:.8rem}
 label{display:flex;flex-direction:column;gap:.35rem;font-weight:650}
 button{align-self:end;cursor:pointer;background:#17334a;color:white;border:0;border-radius:8px;font:inherit;min-height:44px}
@@ -84,11 +90,14 @@ SCRIPT = """
 const query=document.getElementById('query'), status=document.getElementById('status'),
  actor=document.getElementById('actor'), count=document.getElementById('count'), empty=document.getElementById('empty');
 const waiting=document.getElementById('waiting');
+const queue=document.getElementById('queue');
 const cards=Array.from(document.querySelectorAll('article[data-status]'));
 function applyFilters(){
  const q=query.value.trim().toLocaleLowerCase();let n=0;
  for(const card of cards){
   const matches=(!q||card.textContent.toLocaleLowerCase().includes(q))&&
+   (!queue.value || (card.dataset.status==='awaiting_approval' &&
+     (queue.value==='*' || queue.value===card.dataset.owner)))&&
    (!waiting.value||waiting.value===card.dataset.waiting)&&
    (!status.value||status.value===card.dataset.status)&&
    (!actor.value||[card.dataset.executor,card.dataset.reviewer,card.dataset.owner].includes(actor.value));
@@ -96,7 +105,14 @@ function applyFilters(){
  }
  count.textContent=String(n);empty.hidden=n!==0;
 }
-const controls=[query,status,actor,waiting];
+const controls=[query,status,actor,waiting,queue];
+// Switching queues clears secondary filters but keeps the search text.
+queue.addEventListener('input',()=>{
+ for(const control of [status,actor,waiting]) control.value='';
+});
+status.addEventListener('input',()=>{
+ if(status.value && status.value!=='awaiting_approval') queue.value='';
+});
 document.getElementById('reset').addEventListener('click',()=>{
  for(const control of controls) control.value='';
  applyFilters();
@@ -154,6 +170,8 @@ def render_report(data, language="en"):
     options = lambda items: "".join(f'<option value="{H(k)}">{H(v)}</option>' for k,v in items)
     statuses = options((s,L[s]) for s in STATUSES)
     actors = options((a,a) for a in participants)
+    owners = sorted({t["owner"] for t in tasks if t["status"] == "awaiting_approval"})
+    owner_options = options((owner,owner) for owner in owners)
     next_actors = sorted({item["waiting_for"] for item in data["pending"].values()})
     waiting_options = options((a,a) for a in next_actors)
     metrics = [
@@ -208,10 +226,15 @@ def render_report(data, language="en"):
 <p class="warn">{H(L["warning"])}</p><section class="metrics" aria-label="{H(L["tasks"])}">{stats}</section>
 <section class="filter" aria-label="{H(L["search"])}">
 <label>{H(L["search"])}<input id="query" type="search" autocomplete="off"></label>
+<label>{H(L["queue"])}<select id="queue">
+<option value="">{H(L["any"])}</option><option value="*">{H(L["owners"])}</option>{owner_options}
+</select></label>
+<button type="button" id="reset">{H(L["reset"])}</button>
+<details class="advanced"><summary>{H(L["more"])}</summary><div>
 <label>{H(L["status"])}<select id="status"><option value="">{H(L["all"])}</option>{statuses}</select></label>
 <label>{H(L["actor"])}<select id="actor"><option value="">{H(L["all"])}</option>{actors}</select></label>
 <label>{H(L["waiting"])}<select id="waiting"><option value="">{H(L["all"])}</option>{waiting_options}</select></label>
-<button type="button" id="reset">{H(L["reset"])}</button></section>
+</div></details></section>
 <p aria-live="polite">{H(L["shown"])}: <bdi dir="ltr"><strong id="count">{len(tasks)}</strong> / {len(tasks)}</bdi></p>
 <p id="empty" {"hidden" if tasks else ""}>{H(L["empty"])}</p>
 <section class="cards">{"".join(cards)}</section><footer class="muted footer">{H(L["checkpoint"])}</footer>
