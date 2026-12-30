@@ -119,6 +119,8 @@ cannot guarantee that another local process does not change the artifact
 after hashing; verify the actual reviewed bytes independently. Record a new
 submission with a new digest after changes are requested.
 
+Use `pending --brief` or `pending --as checker --brief` for one line per task showing its ID, next action and responsible actor.
+
 `pending` returns a JSON array and projects the next actor/action from
 existing task states. `--as` matches a specific actor label, not a permission
 check. `list`, `show`, `history`, `verify`, and `pending` open existing
