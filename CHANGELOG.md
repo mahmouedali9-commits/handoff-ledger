@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.0 — 2026-12-31
+
+- View tasks awaiting approval by owner in the read-only offline dashboard.
+  The snapshot does not grant permissions or send notifications.
+- The privacy warning explains that filters only change the view.
+  The file still contains every task, so keep it private.
+- Added a manual walkthrough, updated contributor guidance and included
+  issue and pull request templates for repository contributors.
+
 ## 0.4.0 — 2026-12-30
 
 - Filter dashboard tasks by who acts next, clear filters and see the matching count.

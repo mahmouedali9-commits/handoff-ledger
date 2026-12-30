@@ -1,0 +1,3 @@
+- What changed and why?
+- How did you test it? Include skips and limitations.
+- Confirm that examples and logs contain only fictional data.

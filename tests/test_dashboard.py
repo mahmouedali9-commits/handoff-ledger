@@ -79,8 +79,8 @@ class DashboardTests(unittest.TestCase):
         from handoff_ledger.dashboard import SCRIPT
         dom = """
 const elements = {};
-for (const id of ['query','status','actor','waiting','count','empty','reset']) {
-  elements[id] = {value:'', addEventListener(type, fn){this[type]=fn}, focus(){}};
+for (const id of ['query','status','actor','waiting','count','empty','reset','queue']) {
+  elements[id] = {value:'', addEventListener(type, fn){const prev=this[type]; this[type]=()=>{if(prev)prev();fn()}}, focus(){}};
 }
 const items = ['reviewer','worker',''].map(waiting => ({
   textContent:'Alpha', dataset:{waiting,executor:'worker',status:'assigned'}
@@ -97,9 +97,40 @@ status.value='completed'; status.input();
 assert.strictEqual(empty.hidden,false);
 elements.reset.click();
 assert.strictEqual(count.textContent,'3');
+items.forEach((item,i)=>Object.assign(item.dataset, {
+  owner:i===1?'B':'A',status:i===2?'completed':'awaiting_approval'
+}));
+queue.value='*';queue.input();
+assert.strictEqual(count.textContent,'2');
+queue.value='A';queue.input();
+assert.deepStrictEqual(items.map(item=>item.hidden),[false,true,true]);
+elements.reset.click();
+assert.strictEqual(queue.value,'');
+assert.strictEqual(count.textContent,'3');
 assert.ok(empty.hidden && [actor,query,status,waiting].every(el=>!el.value));
 """
         subprocess.run(["node", "-e", dom + SCRIPT + checks], check=True, timeout=10)
+
+    def test_empty_owner_queue(self):
+        page = render_report(snapshot(self.db))
+        self.assertIn('id="queue"', page)
+        self.assertIn('Filters only change the view', page)
+        self.assertIn('All owners', page)
+
+    def test_owner_options_only_awaiting(self):
+        self.create(rounds=1)
+        self.review(self.submit())
+        self.create("OTHER")
+        data = snapshot(self.db)
+        data["tasks"][0]["owner"] = 'a"><img>'
+        page = render_report(data, "ar")
+        self.assertIn("التصفية للعرض فقط", page)
+        self.assertNotIn("<img>", page)
+        options = page.split('id="queue">')[1].split("</select>")[0]
+        for task in data["tasks"]:
+            if task["status"] == "awaiting_approval":
+                from html import escape
+                self.assertIn(escape(task["owner"]), options)
 
     def test_snapshot_exact_counts_and_pending(self):
         self.create()
