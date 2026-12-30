@@ -5,6 +5,7 @@ from html.parser import HTMLParser
 import json
 import os
 from pathlib import Path
+import shutil
 import sqlite3
 import subprocess
 import sys
@@ -53,6 +54,53 @@ class DashboardTests(unittest.TestCase):
     def review(self, digest, task="T1", idx=1, decision="pass", note="Fictional review"):
         return self.ledger.apply(dict(id=f"{task}-r{idx}",task=task,actor="reviewer",type="review",
                                      digest=digest,version=1,decision=decision,note=note))
+    def test_waiting_filter_and_rtl(self):
+        self.create()
+        self.submit()
+        page = render_report(snapshot(self.db), "ar")
+        self.assertIn('data-waiting="reviewer"', page)
+        self.assertNotIn('data-waiting="worker"', page)
+        self.assertIn('dir="rtl"', page)
+        self.assertIn('<bdi dir="ltr"><strong id="count">1</strong> / 1</bdi>', page)
+        self.assertIn("الجولات الناجحة / إجمالي الجولات", page)
+        self.assertIn("مسح الفلاتر", page)
+
+    def test_waiting_name_is_escaped(self):
+        self.create()
+        data = snapshot(self.db)
+        data["pending"]["T1"]["waiting_for"] = 'a"><img>'
+        page = render_report(data)
+        self.assertIn('data-waiting="a&quot;&gt;&lt;img&gt;"', page)
+        self.assertIn('value="a&quot;&gt;&lt;img&gt;"', page)
+        self.assertNotIn('<img>', page)
+
+    @unittest.skipUnless(shutil.which("node"), "optional JS runtime")
+    def test_filter_intersection_and_reset(self):
+        from handoff_ledger.dashboard import SCRIPT
+        dom = """
+const elements = {};
+for (const id of ['query','status','actor','waiting','count','empty','reset']) {
+  elements[id] = {value:'', addEventListener(type, fn){this[type]=fn}, focus(){}};
+}
+const items = ['reviewer','worker',''].map(waiting => ({
+  textContent:'Alpha', dataset:{waiting,executor:'worker',status:'assigned'}
+}));
+const document = {getElementById:id=>elements[id], querySelectorAll:()=>items};
+"""
+        checks = """
+const assert = require('assert');
+query.value='ALP'; actor.value='worker'; waiting.value='reviewer'; status.value='assigned';
+waiting.input();
+assert.deepStrictEqual(items.map(item=>item.hidden), [false,true,true]);
+assert.strictEqual(count.textContent,'1');
+status.value='completed'; status.input();
+assert.strictEqual(empty.hidden,false);
+elements.reset.click();
+assert.strictEqual(count.textContent,'3');
+assert.ok(empty.hidden && [actor,query,status,waiting].every(el=>!el.value));
+"""
+        subprocess.run(["node", "-e", dom + SCRIPT + checks], check=True, timeout=10)
+
     def test_snapshot_exact_counts_and_pending(self):
         self.create()
         digest = self.submit()
