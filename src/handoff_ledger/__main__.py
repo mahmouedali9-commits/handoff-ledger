@@ -5,6 +5,7 @@ import sys
 from pathlib import Path
 from .ledger import Ledger, LedgerError, fingerprint
 from .storage import artifact_digest, copy_verified
+from .dashboard import write_dashboard
 
 def output(value):
     print(json.dumps(value,ensure_ascii=False,indent=2,sort_keys=True))
@@ -33,6 +34,10 @@ def main(argv=None):
     for command in ("show","history"):
         sub.add_parser(command).add_argument("task")
     sub.add_parser("list")
+    dash=sub.add_parser("dashboard",help="Export a verified read-only offline HTML snapshot")
+    dash.add_argument("destination",help="New .html report path")
+    dash.add_argument("--lang",choices=("en","ar"),default="en")
+    dash.add_argument("--anchor",help="Compare independently retained exact checkpoint JSON")
     sub.add_parser("verify").add_argument("--anchor",help="Compare an externally stored exact checkpoint JSON")
     sub.add_parser("checkpoint",help="Print verified snapshot checkpoint JSON")
     sub.add_parser("upgrade",help="Explicit upgrade; verified backup required").add_argument("--backup",required=True,help="New path for the verified pre-upgrade backup")
@@ -69,6 +74,12 @@ def main(argv=None):
             source,dest = (args.db,args.destination) if args.command=="backup" else (args.source,args.db)
             result=copy_verified(source,dest,verify_file,LedgerError)
             output({"ok":True,"verified":result,"destination":str(dest)})
+            return 0
+        if args.command=="dashboard":
+            anchor=json.loads(Path(args.anchor).read_text(encoding="utf-8"),object_pairs_hook=unique_pairs) if args.anchor else None
+            if args.anchor and not isinstance(anchor,dict):
+                raise LedgerError("External checkpoint must be an object")
+            output(write_dashboard(args.db,args.destination,args.lang,anchor))
             return 0
         if args.command=="upgrade":
             output(Ledger.upgrade(args.db,args.backup))
