@@ -81,8 +81,8 @@ The tool records status only; it cannot publish, spend money or change accounts.
 
 ## Roadmap and contributions
 
-Feedback and reproducible bug reports are welcome. Useful next steps are a small
-read-only dashboard, a separately designed authentication boundary and adapters. We do not
+Feedback and reproducible bug reports are welcome. Useful next steps are improving the offline
+dashboard, a separately designed authentication boundary and adapters. We do not
 claim any integration has been implemented yet. See CONTRIBUTING.md.
 
 License: MIT.
@@ -177,7 +177,7 @@ and retain a new trusted checkpoint when appropriate. The chain cannot
 authenticate history that predated migration, and an attacker who can
 rewrite both a ledger and its stored checkpoint can evade detection.
 
-## v0.3: Offline mobile dashboard (review candidate)
+## v0.3: Offline mobile dashboard
 
 Generate a standalone, private HTML report for a verified snapshot:
 

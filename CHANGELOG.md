@@ -1,10 +1,11 @@
 # Changelog
 
-## 0.3.0 (release candidate; pending review)
+## 0.3.0 — 2026-12-30
 
 - Standalone English/Arabic mobile HTML dashboard from one verified SQLite snapshot.
 - Status and participant filters, text search, role and review details, next action and event timeline.
 - Optional exact checkpoint verification, non-overwriting private report creation, escaped dynamic data and restrictive CSP. No schema changes or network server.
+- Bilingual offline quickstart and reproducible self-test. Source distributions include documentation and examples.
 
 ## 0.2.0 — 2026-12-30
 

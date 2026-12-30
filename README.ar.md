@@ -53,7 +53,7 @@ PYTHONPATH=src python -m unittest discover -s tests -v
 
 الملف الفارغ يُهيأ داخل قفل الكتابة دون تعارض عند الإنشاء المتزامن. أسماء ملفات SQLite المؤقتة `-journal` و`-wal` و`-shm` محجوزة وترفض كمسارات لقاعدة أو نسخة احتياطية أو استعادة.
 
-## لوحة متابعة محلية للجوال (مرشح v0.3)
+## لوحة متابعة محلية للجوال (v0.3)
 
 ```sh
 handoff-ledger --db demo.db dashboard report.html --lang ar
