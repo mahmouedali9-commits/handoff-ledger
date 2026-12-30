@@ -19,11 +19,12 @@ LABELS = {
         "anchor": "External checkpoint matched", "noanchor": "No independent checkpoint supplied",
         "tasks": "Tasks", "events": "Events", "open": "Open", "total": "Total",
         "assigned": "Assigned", "in_review": "In review", "changes_requested": "Changes requested",
-        "awaiting_approval": "Awaiting approval", "approved": "Approved", "completed": "Completed", "cancelled": "Cancelled",
+        "awaiting_approval": "Awaiting approval", "approved": "Approved · pending completion", "completed": "Completed", "cancelled": "Cancelled",
+        "waiting": "Waiting on", "reset": "Clear filters",
         "search": "Search tasks and notes", "status": "Status", "actor": "Participant",
         "all": "All", "shown": "Visible tasks", "empty": "No tasks match your filters.",
         "executor": "Executor", "reviewer": "Reviewer", "owner": "Owner",
-        "review_rounds": "Review passes", "version": "Submission version", "digest": "Artifact digest",
+        "review_rounds": "Review passes / all rounds", "version": "Submission version", "digest": "Artifact digest",
         "next": "Next action", "history": "Event timeline", "create": "Create", "submit": "Submit",
         "review": "Review", "approve": "Approve", "complete": "Complete", "cancel": "Cancel",
         "pass": "Pass", "changes": "Request changes", "note": "Note", "none": "None",
@@ -35,11 +36,12 @@ LABELS = {
         "anchor": "تطابق المرجع الخارجي", "noanchor": "لم يُقدَّم مرجع خارجي مستقل",
         "tasks": "التكليفات", "events": "الأحداث", "open": "مفتوح", "total": "الإجمالي",
         "assigned": "مُكلّف", "in_review": "قيد المراجعة", "changes_requested": "مطلوب تعديل",
-        "awaiting_approval": "بانتظار الاعتماد", "approved": "معتمد", "completed": "مكتمل", "cancelled": "ملغى",
+        "awaiting_approval": "بانتظار الاعتماد", "approved": "معتمد بانتظار الإكمال", "completed": "مكتمل", "cancelled": "ملغى",
+        "waiting": "المنتظر منه الإجراء", "reset": "مسح الفلاتر",
         "search": "ابحث في التكليفات والملاحظات", "status": "الحالة", "actor": "المشارك",
         "all": "الكل", "shown": "التكليفات الظاهرة", "empty": "لا توجد تكليفات مطابقة للفلاتر.",
         "executor": "المنفذ", "reviewer": "المراجع", "owner": "المعتمد",
-        "review_rounds": "جولات ناجحة", "version": "رقم التسليم", "digest": "بصمة الملف",
+        "review_rounds": "الجولات الناجحة / إجمالي الجولات", "version": "رقم التسليم", "digest": "بصمة الملف",
         "next": "الخطوة التالية", "history": "سجل الأحداث", "create": "إنشاء", "submit": "تسليم",
         "review": "مراجعة", "approve": "اعتماد", "complete": "إكمال", "cancel": "إلغاء",
         "pass": "ناجح", "changes": "مطلوب تعديل", "note": "ملاحظة", "none": "لا يوجد",
@@ -61,6 +63,8 @@ header .muted{color:#d3dfe8}.warn{padding:.85rem;background:#fff4d6;border:1px s
 .metric strong{display:block;font-size:1.6rem;color:#132b40}
 .filter{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:.75rem;margin-bottom:.8rem}
 label{display:flex;flex-direction:column;gap:.35rem;font-weight:650}
+button{align-self:end;cursor:pointer;background:#17334a;color:white;border:0;border-radius:8px;font:inherit;min-height:44px}
+label{min-width:0}dl>div:nth-child(4) bdi,dl>div:nth-child(5) bdi,.metric strong{direction:ltr;unicode-bidi:isolate}
 input,select{font:inherit;min-height:44px;width:100%;border:1px solid #8ba3b3;border-radius:8px;padding:.45rem;background:white;color:#132b40}
 :focus-visible{outline:3px solid #b47711;outline-offset:2px}.cards{display:grid;gap:.75rem}
 article{border-inline-start:4px solid #2a638a;overflow-wrap:anywhere}article[hidden],[hidden]{display:none!important}
@@ -79,18 +83,26 @@ SCRIPT = """
 'use strict';
 const query=document.getElementById('query'), status=document.getElementById('status'),
  actor=document.getElementById('actor'), count=document.getElementById('count'), empty=document.getElementById('empty');
+const waiting=document.getElementById('waiting');
 const cards=Array.from(document.querySelectorAll('article[data-status]'));
 function applyFilters(){
  const q=query.value.trim().toLocaleLowerCase();let n=0;
  for(const card of cards){
   const matches=(!q||card.textContent.toLocaleLowerCase().includes(q))&&
+   (!waiting.value||waiting.value===card.dataset.waiting)&&
    (!status.value||status.value===card.dataset.status)&&
    (!actor.value||[card.dataset.executor,card.dataset.reviewer,card.dataset.owner].includes(actor.value));
   card.hidden=!matches;if(matches)n++;
  }
  count.textContent=String(n);empty.hidden=n!==0;
 }
-for(const control of [query,status,actor])control.addEventListener('input',applyFilters);
+const controls=[query,status,actor,waiting];
+document.getElementById('reset').addEventListener('click',()=>{
+ for(const control of controls) control.value='';
+ applyFilters();
+ query.focus();
+});
+for(const control of controls)control.addEventListener('input',applyFilters);
 applyFilters();
 """
 
@@ -142,7 +154,10 @@ def render_report(data, language="en"):
     options = lambda items: "".join(f'<option value="{H(k)}">{H(v)}</option>' for k,v in items)
     statuses = options((s,L[s]) for s in STATUSES)
     actors = options((a,a) for a in participants)
+    next_actors = sorted({item["waiting_for"] for item in data["pending"].values()})
+    waiting_options = options((a,a) for a in next_actors)
     metrics = [
+        (L["approved"],status_counts["approved"]),
         (L["total"],len(tasks)),(L["open"],len(data["pending"])),
         (L["awaiting_approval"],status_counts["awaiting_approval"]),
         (L["completed"],status_counts["completed"]),(L["events"],data["result"]["events"]),
@@ -168,10 +183,11 @@ def render_report(data, language="en"):
         rows += [(L["review_rounds"],f'{t["passed"]}/{t["rounds"]}'),(L["version"],t["version"] if t["version"] else L["none"])]
         detail = "".join(f'<div><dt>{H(k)}</dt><dd><bdi>{H(v)}</bdi></dd></div>' for k,v in rows)
         action = data["pending"].get(key)
+        waiting_for = action["waiting_for"] if action else ""
         next_text = f'{H(L[action["next_action"]])} · <bdi>{H(action["waiting_for"])}</bdi>' if action else H(L["none"])
         digest = f'<code dir="ltr">{H(t["digest"])}</code>' if t["digest"] else H(L["none"])
         cards.append(
-            f'<article data-status="{H(t["status"])}" data-executor="{H(t["executor"])}" data-reviewer="{H(t["reviewer"])}" data-owner="{H(t["owner"])}">'
+            f'<article data-status="{H(t["status"])}" data-waiting="{H(waiting_for)}" data-executor="{H(t["executor"])}" data-reviewer="{H(t["reviewer"])}" data-owner="{H(t["owner"])}">'
             f'<h2><bdi>{H(t["title"])}</bdi></h2><p class="muted"><bdi>{H(key)}</bdi> · <span class="badge">{H(L[t["status"]])}</span></p>'
             f'<dl>{detail}</dl><p class="next"><strong>{H(L["next"])}:</strong> {next_text}</p>'
             f'<p class="muted">{H(L["digest"])}: {digest}</p>'
@@ -193,8 +209,10 @@ def render_report(data, language="en"):
 <section class="filter" aria-label="{H(L["search"])}">
 <label>{H(L["search"])}<input id="query" type="search" autocomplete="off"></label>
 <label>{H(L["status"])}<select id="status"><option value="">{H(L["all"])}</option>{statuses}</select></label>
-<label>{H(L["actor"])}<select id="actor"><option value="">{H(L["all"])}</option>{actors}</select></label></section>
-<p aria-live="polite">{H(L["shown"])}: <strong id="count">{len(tasks)}</strong> / {len(tasks)}</p>
+<label>{H(L["actor"])}<select id="actor"><option value="">{H(L["all"])}</option>{actors}</select></label>
+<label>{H(L["waiting"])}<select id="waiting"><option value="">{H(L["all"])}</option>{waiting_options}</select></label>
+<button type="button" id="reset">{H(L["reset"])}</button></section>
+<p aria-live="polite">{H(L["shown"])}: <bdi dir="ltr"><strong id="count">{len(tasks)}</strong> / {len(tasks)}</bdi></p>
 <p id="empty" {"hidden" if tasks else ""}>{H(L["empty"])}</p>
 <section class="cards">{"".join(cards)}</section><footer class="muted footer">{H(L["checkpoint"])}</footer>
 </main><script>{SCRIPT}</script></body></html>
