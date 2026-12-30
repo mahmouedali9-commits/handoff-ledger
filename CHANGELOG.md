@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.4.0rc1 (release candidate, not released)
+## 0.4.0 — 2026-12-30
 
 - Filter dashboard tasks by who acts next, clear filters and see the matching count.
 - Use `pending --brief` for one line per task. Default JSON output is unchanged.
