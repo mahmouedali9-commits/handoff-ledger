@@ -1,0 +1,5 @@
+include README.ar.md CONTRIBUTING.md SECURITY.md CHANGELOG.md LICENSE
+include docs/storage.md
+include examples/demo.py examples/demo.json examples/dashboard_demo.py
+include examples/quickstart/README.md examples/quickstart/README.ar.md
+include examples/quickstart/run_demo.py examples/quickstart/test_demo.py

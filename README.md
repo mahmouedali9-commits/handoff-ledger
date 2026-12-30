@@ -14,6 +14,8 @@ It is not an agent messaging service, identity provider, or permission system.
 
 ## Quick start
 
+[Offline quickstart and self-test](examples/quickstart/)
+
 Python 3.10+, standard library only. From this directory:
 
 ```sh
@@ -79,8 +81,8 @@ The tool records status only; it cannot publish, spend money or change accounts.
 
 ## Roadmap and contributions
 
-Feedback and reproducible bug reports are welcome. Useful next steps are a small
-read-only dashboard, a separately designed authentication boundary and adapters. We do not
+Feedback and reproducible bug reports are welcome. Useful next steps are improving the offline
+dashboard, a separately designed authentication boundary and adapters. We do not
 claim any integration has been implemented yet. See CONTRIBUTING.md.
 
 License: MIT.
@@ -174,3 +176,40 @@ events also change the checkpoint, and the owner must independently verify
 and retain a new trusted checkpoint when appropriate. The chain cannot
 authenticate history that predated migration, and an attacker who can
 rewrite both a ledger and its stored checkpoint can evade detection.
+
+## v0.3: Offline mobile dashboard
+
+Generate a standalone, private HTML report for a verified snapshot:
+
+```sh
+handoff-ledger --db demo.db dashboard dashboard.html
+handoff-ledger --db demo.db dashboard dashboard-ar.html --lang ar
+handoff-ledger --db demo.db dashboard dashboard-anchored.html --anchor checkpoint.json
+```
+
+Open the HTML in a modern browser. Search task titles, IDs and notes;
+filter by status or participant; inspect the next action, review passes,
+submission version, artifact digest, and event timeline. Arabic reports
+use a right-to-left layout. All data is obtained from one read-only SQLite
+transaction after integrity checking and replay. An optional independent
+exact-snapshot checkpoint must match. Invalid ledgers and checkpoints
+produce no report. No changes are made to core event-writing logic or
+schema, and existing output files are never overwritten.
+
+The report is a **point-in-time, read-only export**, not a live dashboard,
+messaging service, database editor, phone app or authenticated approval
+channel. Regenerate it to see updates. No network access or runtime
+dependencies are required. It includes task titles, actors, notes,
+digests and history; save and transfer only to trusted recipients.
+No external fonts, analytics, images or scripts are loaded. The report
+escapes dynamic content and applies a restrictive Content Security Policy.
+Use a browser supporting JavaScript for interactive filtering; the task
+cards and timelines are still readable without JavaScript. Reports are
+not encrypted. For a live multi-device service, authentication and a
+separate authorization design are required.
+
+For a fictional example, run:
+
+```sh
+PYTHONPATH=src python examples/dashboard_demo.py /path/to/new-demo-directory
+```
