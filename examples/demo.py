@@ -9,7 +9,7 @@ with TemporaryDirectory() as d:
     e={"id":"demo-001","task":"DOC-01","actor":"lead","type":"create","title":"Review a fictional README","executor":"writer","reviewer":"checker","owner":"lead","rounds":3}
     print(l.apply(e))
     def apply(id,actor,type,**extra):
-        print(l.apply(dict(id=id,task="DOC-01",actor=actor,type=type,digest=digest,**extra)))
+        print(l.apply(dict(id=id,task="DOC-01",actor=actor,type=type,digest=digest,**extra) | ({"version":1} if type in ("review","approve","complete") else {})))
     apply("demo-002","writer","submit")
     for n in range(3):apply(f"demo-00{n+3}","checker","review",decision="pass",note=f"Round {n+1} passed")
     apply("demo-006","lead","approve")
