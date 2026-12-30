@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.0 (release candidate; pending review)
+## 0.2.0 — 2026-12-30
 
 - SQLite schema version 3 and explicit atomic upgrade from the unversioned 0.1.0 schema, requiring a verified non-overwriting backup. Legacy writes fail closed without auto-migrating.
 - Bind review/approval/completion to the submission version, preventing stale A→B→A approvals.
