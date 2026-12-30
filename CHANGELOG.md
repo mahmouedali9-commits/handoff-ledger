@@ -1,0 +1,18 @@
+# Changelog
+
+## 0.2.0 (release candidate; pending review)
+
+- SQLite schema version 3 and explicit atomic upgrade from the unversioned 0.1.0 schema, requiring a verified non-overwriting backup. Legacy writes fail closed without auto-migrating.
+- Bind review/approval/completion to the submission version, preventing stale A→B→A approvals.
+- Hash chain for event metadata and an optional independently retained exact-snapshot checkpoint; no digital signatures.
+- Non-writable compatibility views block accidental writes by v0.1 clients; verify history/state within the write transaction before applying every event.
+- Read-only queries and physical integrity checking in addition to event replay.
+- Verified, non-overwriting backups and restores (including a WAL source); refusal of SQLite sidecar filenames. Concurrent initialization of empty ledgers under the write lock.
+- Explicit event-based CLI convenience commands, file-backed submit and a pending projection; existing command success JSON preserved.
+- Optional JSON operational errors.
+- Additional tests for migration, conflicts between processes, interrupted writes, corruption, backup and complete review workflows.
+- No new runtime dependencies, no identity/authentication, no messaging integration, no network server, and no external checkpoint.
+
+## 0.1.0
+
+Initial provider-neutral offline ledger, event protocol, review and approval state machine, idempotency and replay verification.

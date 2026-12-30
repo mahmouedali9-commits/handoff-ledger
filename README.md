@@ -2,7 +2,7 @@
 
 A small, offline Python tool for coordinators juggling multiple people or AI agents.
 Keep one task ID, one executor and one reviewer, record review rounds on the exact
-artifact revision, and require an explicit owner approval before completion.
+artifact digest and submission version, and require an explicit owner approval before completion.
 No API keys, subscriptions, servers, or model-provider dependencies.
 
 ## Why?
@@ -38,15 +38,15 @@ ID), `actor` (local role label), and `type`. The rest depend on the type:
 |---|---|---|
 | create | title, executor, reviewer, owner, rounds (1–10) | owner |
 | submit | digest | executor |
-| review | digest, decision (pass/changes), note | reviewer |
-| approve | digest | owner |
-| complete | digest | executor |
+| review | digest, version, decision (pass/changes), note | reviewer |
+| approve | digest, version | owner |
+| complete | digest, version | executor |
 | cancel | note | owner |
 
 Use `handoff-ledger hash path/to/artifact` to obtain the SHA-256 digest.
 For a revised submission, hash the revised artifact and use a new event ID.
 A changes-requested review invalidates prior passes; review starts over on
-the revised digest. Approval and completion must reference that exact digest.
+the revised digest. Review, approval and completion must reference that exact digest **and submission version** (a positive integer from the task state). This rejects a delayed review even when a later submission has identical bytes to an earlier one. Historical v0.1 events remain replayable; new events require the version.
 The three role labels must be distinct. Text notes are local records, not commands.
 
 An identical retry with the same event ID returns `duplicate: true` and makes
@@ -72,8 +72,7 @@ anyone who can write the database or submit events can claim to be an actor.
 Do not expose its CLI/database to untrusted agents. For a service deployment,
 authenticate every actor outside this tool, authorize access and use a separate
 trusted approval channel. SHA-256 ties a review to the submitted bytes but does
-not prove the artifact is safe or who approved it. The replay check detects
-inconsistent edits, not a malicious administrator who rewrites the whole database.
+not prove the artifact is safe or who approved it. Replay and the local hash chain detect inconsistent edits, not a malicious administrator who rewrites the whole database. Compare a checkpoint retained independently by a trusted owner to detect coherent rewriting or truncation of the anchored snapshot.
 Back up your private SQLite database; never commit actual task logs, credentials,
 client records, or confidential artifacts. The examples are fictional.
 The tool records status only; it cannot publish, spend money or change accounts.
@@ -81,7 +80,97 @@ The tool records status only; it cannot publish, spend money or change accounts.
 ## Roadmap and contributions
 
 Feedback and reproducible bug reports are welcome. Useful next steps are a small
-read-only dashboard, schema versioning and authenticated adapters. We do not
+read-only dashboard, a separately designed authentication boundary and adapters. We do not
 claim any integration has been implemented yet. See CONTRIBUTING.md.
 
-License: MIT (proposed for the initial public release).
+License: MIT.
+
+## v0.2: Quick start without hand-written JSON
+
+Run with `PYTHONPATH=src python -m handoff_ledger` or the installed
+`handoff-ledger` executable. This example uses fictional data only.
+
+```sh
+handoff-ledger --db demo.db create DOC-01 --actor lead --event-id c1 --title "Review demo" --executor writer --reviewer checker --rounds 3
+handoff-ledger --db demo.db submit DOC-01 --actor writer --event-id s1 --file README.md
+handoff-ledger --db demo.db pending --as checker
+```
+
+The submission prints the event as well as the resulting task. Copy its exact
+`digest` into `DIGEST` below; the first submission has version 1, the reviewer must actually inspect the artifact
+bytes in their possession before recording each distinct review.
+
+```sh
+handoff-ledger --db demo.db review DOC-01 --actor checker --event-id r1 --digest DIGEST --version 1 --decision pass --note "Review 1"
+handoff-ledger --db demo.db review DOC-01 --actor checker --event-id r2 --digest DIGEST --version 1 --decision pass --note "Review 2"
+handoff-ledger --db demo.db review DOC-01 --actor checker --event-id r3 --digest DIGEST --version 1 --decision pass --note "Review 3"
+handoff-ledger --db demo.db pending --as lead
+handoff-ledger --db demo.db approve DOC-01 --actor lead --event-id a1 --digest DIGEST --version 1
+handoff-ledger --db demo.db complete DOC-01 --actor writer --event-id x1 --digest DIGEST --version 1
+handoff-ledger --db demo.db verify
+```
+
+A retry uses the same explicit event ID and content, not a new ID. New review
+rounds need new IDs. No command generates approvals or infers an actor from
+messages. `submit` rejects missing, empty or observably changing files, but
+cannot guarantee that another local process does not change the artifact
+after hashing; verify the actual reviewed bytes independently. Record a new
+submission with a new digest after changes are requested.
+
+`pending` returns a JSON array and projects the next actor/action from
+existing task states. `--as` matches a specific actor label, not a permission
+check. `list`, `show`, `history`, `verify`, and `pending` open existing
+ledgers read-only. Unlike 0.1 they do not create a missing database or
+automatically migrate it. These read-only projections do **not** verify the full history; use `verify` (and a trusted exact checkpoint when applicable) on a stable copy before relying on sensitive results. Direct SQLite file bytes outside logical records are not authenticated. New review, approval and completion events require `version` even through `apply` (an intentional protocol change; exact retries of recorded legacy events still work). Existing success output of `apply`, `show`,
+`list`, `history`, and `verify` is unchanged. Use `--json-errors` before the
+command for operational errors as JSON on stderr; argparse usage errors
+retain their regular format.
+
+## Backup and restore
+
+```sh
+handoff-ledger --db demo.db backup demo-backup.db
+handoff-ledger --db restored.db restore demo-backup.db
+handoff-ledger --db restored.db verify
+```
+
+Backup and restore produce a consistent SQLite snapshot via the SQLite backup
+API and verify physical integrity and event replay before exposing the output.
+They never replace an existing destination and refuse names ending in SQLite's reserved `-journal`, `-wal` or `-shm` suffixes, even when the sidecar does not yet exist. They require an existing parent
+directory and a filesystem that supports same-directory hard links; if that
+operation fails, the original stays untouched. Backups are unencrypted and
+contain the full task data; protect them as sensitive files. A process crash
+may leave a private temporary snapshot in that directory; inspect and remove
+it only after making sure no copy is running.
+
+The new schema prevents the original 0.1 writer from accidentally changing a
+0.2 ledger, even though 0.1 does not check schema version. Before every write,
+the current client checks the event history and materialized task state within
+the same transaction. The restored source and historical events remain
+unchanged. Neither safeguard authenticates a malicious database administrator.
+
+Writes against an existing legacy database are refused until the operator explicitly
+runs `handoff-ledger --db old.db upgrade --backup old-before-upgrade.db` (ideally
+on a restored copy). The program requires a new destination for the verified
+pre-upgrade backup before atomically migrating the original. Normal reads and writes never migrate an existing populated legacy database automatically. An empty schema (including a pre-existing empty file) may be initialized safely, under the SQLite write lock.
+
+See [schema and migration](docs/storage.md) before upgrading a real database.
+
+
+## Independent snapshot checkpoint (optional)
+
+```sh
+handoff-ledger --db demo.db checkpoint > checkpoint.json
+handoff-ledger --db demo.db verify --anchor checkpoint.json
+```
+
+The local chain covers sequence, event ID, task ID, payload, event digest, and
+recording time. The checkpoint contains its format, event count, last chain
+digest, and the legacy boundary. Retain that JSON **outside the ledger and
+outside any agent's write access** in a trusted owner-controlled location.
+The tool does not provide that location, authentication, signatures, or
+automatic trust. The comparison is for an exact snapshot: legitimate new
+events also change the checkpoint, and the owner must independently verify
+and retain a new trusted checkpoint when appropriate. The chain cannot
+authenticate history that predated migration, and an attacker who can
+rewrite both a ledger and its stored checkpoint can evade detection.
