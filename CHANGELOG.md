@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.5.0rc1 (release candidate, not released)
+## 0.5.0 — 2026-12-31
 
 - View tasks awaiting approval by owner in the read-only offline dashboard.
   The snapshot does not grant permissions or send notifications.
