@@ -23,6 +23,8 @@ class LedgerTests(unittest.TestCase):
         self.l.close()
         self.tmp.cleanup()
     def event(self,id,actor,type,**fields):
+        if type in ("review","approve","complete") and "version" not in fields:
+            fields["version"]=self.l.get("T1")["version"]
         return dict(id=id,task="T1",actor=actor,type=type,**fields)
     def apply(self,id,actor,type,**fields):
         return self.l.apply(self.event(id,actor,type,**fields))
@@ -94,11 +96,11 @@ class LedgerTests(unittest.TestCase):
         with self.assertRaises(LedgerError):self.apply("s","worker","submit",digest=A)
     def test_detect_snapshot_tampering(self):
         self.init()
-        self.l.db.execute("UPDATE tasks SET state='{}'")
+        self.l.db.execute("UPDATE ledger_tasks SET state='{}'")
         with self.assertRaises(LedgerError):self.l.verify()
     def test_detect_event_tampering(self):
         self.init()
-        self.l.db.execute("UPDATE events SET digest=? WHERE seq=1",(B,))
+        self.l.db.execute("UPDATE ledger_events SET digest=? WHERE seq=1",(B,))
         with self.assertRaises(LedgerError):self.l.verify()
     def test_concurrent_identical_delivery(self):
         e=make_create()
