@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.0 — 2026-12-30
+
+- Filter dashboard tasks by who acts next, clear filters and see the matching count.
+- Use `pending --brief` for one line per task. Default JSON output is unchanged.
+- MIT licensing now uses SPDX metadata. Builds require setuptools>=77.0.1.
+  For air-gapped builds, stage a compatible setuptools distribution offline first.
+- Use the offline dashboard with trusted local data. It displays a read-only
+  snapshot. Mobile checks used emulated viewports and did not cover Safari on a real iPhone.
+
 ## 0.3.0 — 2026-12-30
 
 - Standalone English/Arabic mobile HTML dashboard from one verified SQLite snapshot.

@@ -10,6 +10,15 @@ from .dashboard import write_dashboard
 def output(value):
     print(json.dumps(value,ensure_ascii=False,indent=2,sort_keys=True))
 
+def brief_pending(tasks):
+    if not tasks:
+        return "No pending tasks."
+    # repr keeps printable Unicode and escapes line breaks and control characters.
+    return "\n".join(
+        f"{item['task']!r} | next: {item['next_action']!r} | waiting on: {item['waiting_for']!r}"
+        for item in tasks
+    )
+
 def verify_file(path):
     ledger=Ledger(path,readonly=True)
     try:
@@ -42,7 +51,9 @@ def main(argv=None):
     sub.add_parser("checkpoint",help="Print verified snapshot checkpoint JSON")
     sub.add_parser("upgrade",help="Explicit upgrade; verified backup required").add_argument("--backup",required=True,help="New path for the verified pre-upgrade backup")
     sub.add_parser("hash").add_argument("file")
-    sub.add_parser("pending",help="Show outstanding tasks and next action").add_argument("--as",dest="actor")
+    pending = sub.add_parser("pending", help="Show outstanding tasks and next action")
+    pending.add_argument("--as", dest="actor")
+    pending.add_argument("--brief", action="store_true", help="Print one line per pending task")
     sub.add_parser("backup",help="Write a verified snapshot to a new file").add_argument("destination")
     sub.add_parser("restore",help="Restore a verified backup to a new --db path").add_argument("source")
     for command in ("create","submit","review","approve","complete","cancel"):
@@ -120,7 +131,10 @@ def main(argv=None):
                 raise LedgerError("External checkpoint must be an object")
             result=ledger.verify(anchor)
         else:result=ledger.verify()
-        output(result)
+        if args.command == "pending" and args.brief:
+            print(brief_pending(result))
+        else:
+            output(result)
         return 0
     except (LedgerError,ValueError,OSError,sqlite3.Error,RecursionError) as e:
         if args.json_errors:
