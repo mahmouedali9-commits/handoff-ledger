@@ -5,6 +5,59 @@ Keep one task ID, one executor and one reviewer, record review rounds on the exa
 artifact digest and submission version, and require an explicit owner approval before completion.
 No API keys, subscriptions, servers, or model-provider dependencies.
 
+## v0.4 dashboard and manual walkthrough
+
+**Waiting on** filters by the person responsible for the next action. Check the
+matching count and use **Clear filters** to restore all tasks. The offline HTML
+snapshot still contains every task. Keep the whole file private even when filtered.
+Building from source requires setuptools>=77.0.1. Stage it locally for offline builds.
+
+For the [automated example](examples/quickstart/) use the separate quickstart.
+For this manual exercise use Bash, Python 3.10+ and the installed handoff-ledger
+command on PATH. Run each block separately in the same shell. Stop on errors.
+Use only the fictional file below. Each new run gets its own temporary directory.
+
+```bash
+work=$(mktemp -d) && cd "$work" || exit 1
+printf '%s\n' 'Fictional library opens at 09:00.' > notice.txt
+handoff-ledger --db demo.db create LIB-1 --actor lead --event-id c1 --title "Check opening time" --executor writer --reviewer checker --rounds 1
+handoff-ledger --db demo.db submit LIB-1 --actor writer --event-id s1 --file notice.txt > submission.json
+cat submission.json
+digest=$(python -c 'import json; print(json.load(open("submission.json"))["task"]["digest"])')
+version=$(python -c 'import json; print(json.load(open("submission.json"))["task"]["version"])')
+cat notice.txt
+python -c 'import hashlib; print(hashlib.sha256(open("notice.txt","rb").read()).hexdigest())'
+```
+
+The reviewer should read the notice, confirm 09:00 and compare the printed hash
+with the submission digest. Only record a pass if both checks succeed.
+
+```bash
+handoff-ledger --db demo.db review LIB-1 --actor checker --event-id r1 --digest "$digest" --version "$version" --decision pass --note "Checked opening time and file hash"
+handoff-ledger --db demo.db show LIB-1
+```
+
+Expect awaiting_approval and one passed round. If the version is stale, run
+the show command above, check the current digest and version, and review the
+current bytes again. Never substitute a newer version into an old decision.
+
+Only the exercise owner should run the next command after explicitly deciding
+to approve this exact submission. Otherwise stop here. Actor labels do not
+authenticate people. This exercise grants no real-world authorization.
+
+```bash
+handoff-ledger --db demo.db approve LIB-1 --actor lead --event-id a1 --digest "$digest" --version "$version"
+```
+
+After approval succeeds, the executor can close the task and verify the ledger.
+
+```bash
+handoff-ledger --db demo.db complete LIB-1 --actor writer --event-id x1 --digest "$digest" --version "$version"
+handoff-ledger --db demo.db verify
+```
+
+Expect completed, then ok=true, one task and five events.
+
 ## Why?
 
 Chat-based collaboration can lose track of assignments, duplicate deliveries,
