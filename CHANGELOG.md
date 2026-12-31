@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.6.0 — Unreleased candidate
+## 0.6.0 — 2026-12-31
 
 - Revalidate schema version and structure inside the checkpoint transaction so a stale connection cannot issue a checkpoint for an unsupported schema.
 

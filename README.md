@@ -1,7 +1,6 @@
 # Handoff Ledger
 
-**0.6.0 candidate, pending review.** The version in the package identifies
-this draft. It does not indicate release approval.
+**Version 0.6.0.**
 
 Use a stable file for streaming SHA-256 with `hash`. A changing file has no
 guaranteed snapshot. For ledger queries, [verified reads](#verified-reads)
