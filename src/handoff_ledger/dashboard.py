@@ -8,8 +8,8 @@ import os
 from pathlib import Path
 import tempfile
 
-from .ledger import Ledger, LedgerError, canonical
-from .storage import check_schema, check_supported, verify_physical, reject_sidecar_path
+from .ledger import Ledger, LedgerError
+from .storage import schema_version, reject_sidecar_path
 
 
 LABELS = {
@@ -130,30 +130,16 @@ def snapshot(path, anchor=None):
     """Verify and collect tasks and all events in the *same* read transaction."""
     ledger = Ledger(path, readonly=True)
     try:
-        ledger.db.execute("BEGIN")
-        try:
-            schema = check_supported(ledger.db, LedgerError)
-            check_schema(ledger.db, LedgerError)
-            verify_physical(ledger.db, LedgerError)
-            if anchor is None:
-                result = ledger._replay()
-            else:
-                result, checkpoint = ledger._replay(with_checkpoint=True)
-                if not isinstance(anchor, dict) or canonical(anchor) != canonical(checkpoint):
-                    raise LedgerError("External checkpoint does not match this exact snapshot")
+        with ledger.verified_snapshot(anchor) as result:
+            schema = schema_version(ledger.db)
             tasks = ledger.list()
             pending = {t["task"]:t for t in ledger.pending()}
             histories = {t["task"]:ledger.history(t["task"]) for t in tasks}
             # Never render partially verified, mixed-snapshot data.
             if len(tasks) != result["tasks"] or sum(map(len,histories.values())) != result["events"]:
                 raise LedgerError("Dashboard data does not match verified snapshot")
-            ledger.db.execute("COMMIT")
             return {"result":result, "schema":schema, "tasks":tasks, "pending":pending,
                     "histories":histories, "anchored":anchor is not None}
-        except BaseException:
-            if ledger.db.in_transaction:
-                ledger.db.execute("ROLLBACK")
-            raise
     finally:
         ledger.close()
 

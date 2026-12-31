@@ -1,5 +1,11 @@
 # Handoff Ledger
 
+**Version 0.6.0.**
+
+Use a stable file for streaming SHA-256 with `hash`. A changing file has no
+guaranteed snapshot. For ledger queries, [verified reads](#verified-reads)
+are opt-in. Actor labels identify claimed roles only.
+
 A small, offline Python tool for coordinators juggling multiple people or AI agents.
 Keep one task ID, one executor and one reviewer, record review rounds on the exact
 artifact digest and submission version, and require an explicit owner approval before completion.
@@ -99,6 +105,11 @@ ID), `actor` (local role label), and `type`. The rest depend on the type:
 | cancel | note | owner |
 
 Use `handoff-ledger hash path/to/artifact` to obtain the SHA-256 digest.
+Use stable regular files for `hash` and `submit`. Only `hash` accepts empty files.
+Both stream the bytes and reject observed size, identity or timestamp changes.
+These checks cannot provide a snapshot or detect every concurrent edit.
+If the file changes, wait for writes to finish and retry on a stable copy.
+
 For a revised submission, hash the revised artifact and use a new event ID.
 A changes-requested review invalidates prior passes; review starts over on
 the revised digest. Review, approval and completion must reference that exact digest **and submission version** (a positive integer from the task state). This rejects a delayed review even when a later submission has identical bytes to an earlier one. Historical v0.1 events remain replayable; new events require the version.
@@ -119,6 +130,32 @@ The owner may cancel any nonterminal task. `history TASK` provides the recorded
 event sequence; `list` lists current snapshots; `verify` replays the accepted
 events and checks stored digests and task snapshots. Failed transitions roll back.
 Exit 2 indicates invalid input or a failed operation.
+
+## Verified reads
+
+`checkpoint` rechecks the schema version and structure in the transaction that computes the checkpoint. An incompatible change since opening the connection stops the command. A checkpoint covers that snapshot only. Keep it independently to detect later changes.
+
+By default, `show`, `list`, `history` and `pending` use fast, **unverified**
+reads. Add `--verified` after the command to check the schema, SQLite
+quick_check, event replay, stored state and available chain in the same
+read-only transaction as the query. For example:
+
+```sh
+python -m handoff_ledger --db demo.db show T1 --verified
+python -m handoff_ledger --db demo.db pending --brief --anchor trusted.json
+```
+
+`--anchor PATH` implies verification and requires an independently retained
+exact checkpoint. Schemas 0 and 1 support replay only without a chain or
+anchor. Schemas 2 and 3 support both. Reads never initialize or upgrade a
+ledger. Operational failures exit 2 with no results and diagnostics on stderr
+(use global `--json-errors` for JSON). Dashboard verification remains mandatory.
+
+In Python, open `Ledger(path, readonly=True)` and materialize results inside
+`with ledger.verified_snapshot(anchor):` on that same ledger. Omit the
+argument for unanchored replay. Close the ledger when finished. Each verified
+read scans the full history and rebuilds task state without caching across
+transactions. Verification does not authenticate actors.
 
 ## Security and privacy
 

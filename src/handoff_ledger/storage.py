@@ -146,8 +146,14 @@ def readonly_connection(path):
     return sqlite3.connect(path.as_uri()+"?mode=ro", uri=True, timeout=10,
                            isolation_level=None)
 
+HASH_CHUNK_SIZE = 1024 * 1024
+
 def artifact_digest(path, error):
     """Hash a regular nonempty file; reject observable changes during read."""
+    return stable_file_digest(path, error, allow_empty=False)
+
+def stable_file_digest(path, error, *, allow_empty):
+    """Reject observable changes, without claiming a filesystem snapshot."""
     path = Path(path)
     if not path.is_file():
         raise error("Artifact must be an existing regular file")
@@ -157,9 +163,9 @@ def artifact_digest(path, error):
     size = 0
     with path.open("rb") as f:
         before = os.fstat(f.fileno())
-        if not stat.S_ISREG(before.st_mode) or not before.st_size:
+        if not stat.S_ISREG(before.st_mode) or (not allow_empty and not before.st_size):
             raise error("Artifact must be a nonempty regular file")
-        for chunk in iter(lambda:f.read(1024*1024), b""):
+        for chunk in iter(lambda:f.read(HASH_CHUNK_SIZE), b""):
             h.update(chunk)
             size += len(chunk)
         after = os.fstat(f.fileno())

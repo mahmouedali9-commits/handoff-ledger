@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.6.0 — 2026-12-31
+
+- Revalidate schema version and structure inside the checkpoint transaction so a stale connection cannot issue a checkpoint for an unsupported schema.
+
+- Stream SHA-256 for `hash` and reject observed file changes. Use a stable
+  copy because concurrent edits can escape detection.
+- Add `--verified` and `--anchor PATH` to show, list, history and pending.
+  An anchor requires exact verification. Fast reads remain unverified by default.
+- Check stored JSON value types during replay and share one verified snapshot
+  with dashboard queries. Actor labels still provide no authentication.
+
 ## 0.5.0 — 2026-12-31
 
 - View tasks awaiting approval by owner in the read-only offline dashboard.

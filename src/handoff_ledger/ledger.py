@@ -245,6 +245,9 @@ class Ledger:
             n+=1
         stored={r["task_id"]:json.loads(r["state"]) for r in self.db.execute("SELECT * FROM tasks")}
         if states!=stored: raise LedgerError("Task snapshot does not match event replay")
+        # Python equality alone accepts false for 0 and true for 1.
+        if canonical(states) != canonical(stored):
+            raise LedgerError("Task snapshot types do not match event replay")
         if chained and self.db.execute("SELECT COUNT(*) FROM event_chain").fetchone()[0]!=n:
             raise LedgerError("Event chain size does not match history")
         result={"ok":True,"events":n,"tasks":len(states)}
@@ -254,9 +257,17 @@ class Ledger:
         return result
 
     def verify(self,anchor=None):
-        # Read snapshot: physical integrity plus replay of accepted events.
+        with self.verified_snapshot(anchor) as result:
+            return result
+
+    @contextmanager
+    def verified_snapshot(self, anchor=None):
+        """Materialize reads inside this scope on the same readonly Ledger."""
+
         self.db.execute("BEGIN")
         try:
+            check_supported(self.db, LedgerError)
+            check_schema(self.db, LedgerError)
             verify_physical(self.db, LedgerError)
             if anchor is None:
                 result=self._replay()
@@ -264,8 +275,8 @@ class Ledger:
                 result,checkpoint=self._replay(with_checkpoint=True)
                 if not isinstance(anchor,dict) or canonical(anchor)!=canonical(checkpoint):
                     raise LedgerError("External checkpoint does not match this exact snapshot")
+            yield result
             self.db.execute("COMMIT")
-            return result
         except BaseException:
             if self.db.in_transaction:self.db.execute("ROLLBACK")
             raise
@@ -273,6 +284,10 @@ class Ledger:
     def checkpoint(self):
         self.db.execute("BEGIN")
         try:
+            # The schema may have changed since this connection was opened.
+            # Validate it in the very snapshot used to calculate the checkpoint.
+            check_supported(self.db, LedgerError)
+            check_schema(self.db, LedgerError)
             verify_physical(self.db,LedgerError)
             _,checkpoint=self._replay(with_checkpoint=True)
             self.db.execute("COMMIT")

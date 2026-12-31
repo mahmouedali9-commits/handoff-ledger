@@ -1,14 +1,18 @@
 import argparse
+from contextlib import nullcontext
 import json
 import sqlite3
 import sys
 from pathlib import Path
-from .ledger import Ledger, LedgerError, fingerprint
-from .storage import artifact_digest, copy_verified
+from .ledger import Ledger, LedgerError
+from .storage import HASH_CHUNK_SIZE, artifact_digest, copy_verified, stable_file_digest
 from .dashboard import write_dashboard
 
 def output(value):
     print(json.dumps(value,ensure_ascii=False,indent=2,sort_keys=True))
+
+def file_digest(path):
+    return stable_file_digest(path, LedgerError, allow_empty=True)
 
 def brief_pending(tasks):
     if not tasks:
@@ -40,9 +44,12 @@ def main(argv=None):
     sub=p.add_subparsers(dest="command",required=True)
     a=sub.add_parser("apply",help="Apply one JSON event from a file or stdin")
     a.add_argument("file",help="Use - for stdin")
+    reads = argparse.ArgumentParser(add_help=False)
+    reads.add_argument("--verified", action="store_true", help="Verify the entire snapshot before reading (default: unverified)")
+    reads.add_argument("--anchor", metavar="PATH", help="Require exact checkpoint JSON and imply --verified")
     for command in ("show","history"):
-        sub.add_parser(command).add_argument("task")
-    sub.add_parser("list")
+        sub.add_parser(command, parents=[reads]).add_argument("task")
+    sub.add_parser("list", parents=[reads])
     dash=sub.add_parser("dashboard",help="Export a verified read-only offline HTML snapshot")
     dash.add_argument("destination",help="New .html report path")
     dash.add_argument("--lang",choices=("en","ar"),default="en")
@@ -51,7 +58,7 @@ def main(argv=None):
     sub.add_parser("checkpoint",help="Print verified snapshot checkpoint JSON")
     sub.add_parser("upgrade",help="Explicit upgrade; verified backup required").add_argument("--backup",required=True,help="New path for the verified pre-upgrade backup")
     sub.add_parser("hash").add_argument("file")
-    pending = sub.add_parser("pending", help="Show outstanding tasks and next action")
+    pending = sub.add_parser("pending", parents=[reads], help="Show outstanding tasks and next action")
     pending.add_argument("--as", dest="actor")
     pending.add_argument("--brief", action="store_true", help="Print one line per pending task")
     sub.add_parser("backup",help="Write a verified snapshot to a new file").add_argument("destination")
@@ -79,7 +86,7 @@ def main(argv=None):
     ledger=None
     try:
         if args.command=="hash":
-            print(fingerprint(Path(args.file).read_bytes()))
+            print(file_digest(args.file))
             return 0
         if args.command in ("backup","restore"):
             source,dest = (args.db,args.destination) if args.command=="backup" else (args.source,args.db)
@@ -118,12 +125,25 @@ def main(argv=None):
             result=ledger.apply(event)
             if args.command!="apply":
                 result={**result,"event":event}
-        elif args.command=="show":
-            result=ledger.get(args.task)
-            if result is None: raise LedgerError("Task does not exist")
-        elif args.command=="history":result=ledger.history(args.task)
-        elif args.command=="list":result=ledger.list()
-        elif args.command=="pending":result=ledger.pending(args.actor)
+        elif args.command in ("show", "history", "list", "pending"):
+            anchor = None
+            if args.anchor is not None:
+                anchor = json.loads(Path(args.anchor).read_text(encoding="utf-8"),
+                                    object_pairs_hook=unique_pairs)
+                if not isinstance(anchor, dict):
+                    raise LedgerError("External checkpoint must be an object")
+            verified = args.verified or anchor is not None
+            with ledger.verified_snapshot(anchor) if verified else nullcontext():
+                if args.command == "show":
+                    result = ledger.get(args.task)
+                    if result is None:
+                        raise LedgerError("Task does not exist")
+                elif args.command == "history":
+                    result = ledger.history(args.task)
+                elif args.command == "list":
+                    result = ledger.list()
+                else:
+                    result = ledger.pending(args.actor)
         elif args.command=="checkpoint":result=ledger.checkpoint()
         elif args.command=="verify":
             anchor=json.loads(Path(args.anchor).read_text(encoding="utf-8"),object_pairs_hook=unique_pairs) if args.anchor else None
