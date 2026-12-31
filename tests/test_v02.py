@@ -69,6 +69,163 @@ class V02Tests(unittest.TestCase):
             c.execute("INSERT INTO events(event_id,task_id,payload,digest,recorded_at) VALUES(?,?,?,?,?)",
                       (CREATE["id"],"T1",payload,fingerprint(payload.encode()),"2026-01-01T00:00:00+00:00"))
             c.execute("INSERT INTO tasks VALUES(?,?)",("T1",canonical(transition(None,CREATE))))
+    def test_strict_replay_cli(self):
+        self.create()
+        self.submit()
+        original = self.db.read_bytes()
+        anchor = self.root / "trusted.json"
+        anchor.write_text(json.dumps(self.ok("checkpoint")))
+        event = self.root / "event.json"
+        event.write_text(json.dumps(CREATE | {"task":"T2", "id":"next"}))
+        report = self.root / "report.html"
+        copy = self.root / "copy.db"
+        commands = [
+            ("verify",), ("checkpoint",), ("list","--verified"),
+            ("backup",str(copy)), ("upgrade","--backup",str(copy)),
+            ("apply",str(event)),
+        ]
+        for lang in ("ar","en"):
+            dash = ("dashboard",str(report),"--lang",lang)
+            commands.extend([dash, (*dash,"--anchor",str(anchor))])
+        for old, new in (('"passed":0','"passed":false'),
+                         ('"version":1','"version":true'),
+                         ('"version":1','"version":1.0')):
+            self.db.write_bytes(original)
+            with connection(self.db) as db:
+                db.execute("UPDATE ledger_tasks SET state=replace(state,?,?)", (old,new))
+                self.assertIn(new, db.execute("SELECT state FROM ledger_tasks").fetchone()[0])
+            before = self.db.read_bytes()
+            self.assertEqual(len(self.ok("list")), 1)
+            for command in commands:
+                with self.subTest(change=new, command=command):
+                    result = self.fail(*command)
+                    self.assertIn("snapshot types", result.stderr)
+                    self.assertEqual(result.stdout, "")
+                    self.assertFalse(report.exists())
+                    self.assertFalse(copy.exists())
+                    self.assertEqual(self.db.read_bytes(), before)
+            result = self.fail("restore",str(self.db),db=copy)
+            self.assertEqual(result.stdout, "")
+            self.assertIn("snapshot types", result.stderr)
+            self.assertFalse(copy.exists())
+            self.assertEqual(self.db.read_bytes(), before)
+            ledger = Ledger(self.db)
+            try:
+                with self.assertRaises(LedgerError):
+                    ledger.apply(CREATE | {"task":"T2", "id":"next"})
+                self.assertFalse(ledger.db.in_transaction)
+                self.assertIsNone(ledger.get("T2"))
+                self.assertEqual(ledger.db.execute("SELECT COUNT(*) FROM events").fetchone()[0], 2)
+            finally:
+                ledger.close()
+        self.db.write_bytes(original)
+        self.ok("apply",str(event))
+        self.assertEqual(len(self.ok("list","--verified")), 2)
+
+    def test_strict_legacy_upgrade_rollback(self):
+        self.legacy()
+        backup = self.root / "before.db"
+        with connection(self.db) as db:
+            db.execute("UPDATE tasks SET state=replace(state,?,?)", ('"passed":0','"passed":false'))
+        before = self.db.read_bytes()
+        result = self.fail("upgrade","--backup",str(backup))
+        self.assertIn("snapshot types", result.stderr)
+        self.assertFalse(backup.exists())
+        self.assertEqual(before, self.db.read_bytes())
+
+    def test_verified_commands(self):
+        self.create()
+        anchor = self.root / "anchor"
+        anchor.write_text(json.dumps(self.ok("checkpoint")))
+        before = self.db.read_bytes()
+        for cmd in (("show","T1"), ("list",), ("history","T1"), ("pending","--as","worker","--brief")):
+            fast = self.command(*cmd)
+            self.assertEqual(fast.returncode, 0)
+            for flags in (("--verified",), ("--anchor",str(anchor))):
+                result = self.command(*cmd,*flags)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(result.stdout, fast.stdout)
+        self.assertEqual(before, self.db.read_bytes())
+        self.submit()
+        for data in (anchor.read_text(), "null", '{"events":1,"events":2}', "{"):
+            anchor.write_text(data)
+            self.read_error("list","--anchor",str(anchor))
+
+    def read_error(self,*args):
+        result = self.fail("--json-errors",*args)
+        self.assertEqual(result.stdout, "")
+        self.assertFalse(json.loads(result.stderr)["ok"])
+
+    def test_verified_tamper(self):
+        self.create()
+        original = self.db.read_bytes()
+        for sql in ("UPDATE ledger_tasks SET state='{}'",
+                    """UPDATE ledger_tasks SET state=replace(state,'"passed":0','"passed":false')""",
+                    "UPDATE ledger_events SET payload='{}'",
+                    "UPDATE event_chain SET chain_digest='bad'",
+                    "PRAGMA user_version=99"):
+            self.db.write_bytes(original)
+            with connection(self.db) as db:
+                db.execute(sql)
+            before = self.db.read_bytes()
+            for cmd in (("show","T1"), ("list",), ("pending","--brief"), ("history","T1")):
+                self.read_error(*cmd,"--verified")
+            self.assertEqual(before, self.db.read_bytes())
+
+    def test_verified_old_schemas(self):
+        self.legacy()
+        for version in (0,1):
+            if version:
+                with connection(self.db) as db:
+                    db.executescript("CREATE INDEX events_task_seq ON events(task_id,seq); PRAGMA user_version=1")
+            before = self.db.read_bytes()
+            self.assertEqual(self.ok("list","--verified"), self.ok("list"))
+            anchor = self.root / "anchor"
+            anchor.write_text("{}")
+            self.read_error("list","--anchor",str(anchor))
+            self.assertEqual(before, self.db.read_bytes())
+
+    def test_verified_v2(self):
+        self.create()
+        anchor = self.root / "anchor"
+        anchor.write_text(json.dumps(self.ok("checkpoint")))
+        with connection(self.db) as db:
+            db.executescript("""DROP VIEW events; DROP VIEW tasks;
+                ALTER TABLE ledger_events RENAME TO events;
+                ALTER TABLE ledger_tasks RENAME TO tasks;
+                PRAGMA user_version=2;""")
+        before = self.db.read_bytes()
+        self.assertEqual(self.ok("list","--anchor",str(anchor)), self.ok("list"))
+        self.assertEqual(before, self.db.read_bytes())
+
+    def test_verified_no_init(self):
+        self.read_error("list","--verified")
+        self.assertFalse(self.db.exists())
+        self.db.touch()
+        self.read_error("list","--verified")
+        self.assertEqual(self.db.read_bytes(), b"")
+
+    def test_verified_wal_snapshot(self):
+        self.create()
+        with connection(self.db) as writer:
+            self.assertEqual(writer.execute("PRAGMA journal_mode=WAL").fetchone()[0], "wal")
+            reader = Ledger(self.db, readonly=True)
+            try:
+                expected = reader.list()
+                with reader.verified_snapshot(reader.checkpoint()):
+                    writer.execute("UPDATE ledger_tasks SET state='{}'")
+                    writer.commit()
+                    self.assertEqual(reader.list(), expected)
+                    with self.assertRaises(sqlite3.OperationalError):
+                        reader.db.execute("DELETE FROM ledger_tasks")
+                self.assertEqual(reader.list(), [{}])
+                with self.assertRaises(LedgerError):
+                    with reader.verified_snapshot():
+                        self.fail("unexpected verified data")
+                self.assertFalse(reader.db.in_transaction)
+            finally:
+                reader.close()
+
     def test_versioned_new_db(self):
         self.create()
         with connection(self.db) as c:
