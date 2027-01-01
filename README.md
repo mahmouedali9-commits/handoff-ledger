@@ -1,5 +1,9 @@
 # Handoff Ledger
 
+**Interactive tour** · [English](docs/handoff-en.html) · [العربية](docs/handoff-ar.html)
+
+GitHub does not run the HTML inline. Choose Download raw file and open the saved file offline. Swipe or use the arrow keys.
+
 **Version 0.6.0.**
 
 Use a stable file for streaming SHA-256 with `hash`. A changing file has no
