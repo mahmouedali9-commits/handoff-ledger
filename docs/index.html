@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light">
-<meta name="description" content="An interactive introduction to Handoff Ledger, a local open-source tool for tracking handoffs, review and approval across people and AI agents.">
+<meta name="description" content="Handoff Ledger is an open-source, local accountability ledger for work shared by people and AI agents.">
 <title>Handoff Ledger | Interactive introduction</title>
 <style>
 *{box-sizing:border-box}body{margin:0;min-height:100dvh;display:grid;place-items:center;padding:24px;font:17px/1.7 system-ui,sans-serif;color:#103e36;background:#eff2e9}main{width:min(100%,560px);background:#fff;padding:clamp(22px,6vw,38px);border:1px solid #d2dfd5;border-radius:24px;box-shadow:0 10px 45px #103e3610}header{margin-bottom:22px}.tag{font-size:14px;font-weight:700;color:#526d61;letter-spacing:.03em}h1{font-size:clamp(30px,8vw,46px);line-height:1.2;margin:10px 0 15px;text-align:right}p{margin:10px 0}.en{direction:ltr;text-align:left}.options{display:grid;gap:12px;margin:26px 0}a.button{display:block;padding:15px 18px;background:#103e36;color:white;border:1px solid #103e36;text-align:center;text-decoration:none;border-radius:14px;font-weight:700}a.button.secondary{background:#e6ede3;color:#103e36;border-color:#d2dfd5}a:focus-visible{outline:3px solid #d48f30;outline-offset:4px}footer{border-top:1px solid #d2dfd5;padding-top:17px;color:#52635b;font-size:14px}footer a{color:#103e36;font-weight:700;text-underline-offset:3px}
@@ -15,17 +15,49 @@
 <header>
 <div class="tag">مشروع مفتوح المصدر • OPEN SOURCE</div>
 <h1 dir="ltr">Handoff Ledger</h1>
-<p>تعرّف على فكرة دفتر تنسيق العمل بين الأشخاص ووكلاء الذكاء الاصطناعي: من عليه الدور الآن، وأي نسخة تمت مراجعتها، ومن يعتمدها؟</p>
-<p lang="en" class="en">Explore how Handoff Ledger tracks assignments, handoffs, reviewed versions and owner approvals across people and AI agents.</p>
+<p><strong>رؤيتنا</strong></p>
+<h2>كل تكليف له مسؤول، وكل نتيجة لها دليل، وكل اعتماد له مرجع.</h2>
+<p>تعرف من المسؤول، وما الذي سُلّم ورُوجع، وما الذي اعتمدته بالفعل، مع الأدلة والمراجع المسجّلة.</p>
+<p>هاند مشروع مفتوح المصدر يهدف إلى تحويل تعاون البشر ووكلاء الذكاء الاصطناعي من محادثات متفرقة إلى سجل مساءلة محلي ومحايد، يوضح ما حدث، وما لم يُثبت بعد، ومن يملك القرار النهائي.</p>
+<p>ليس منصة مراسلة أو توجيه؛ تبقى هذه الوظائف في أدوات الفريق الحالية.</p>
+<p lang="en" class="en"><strong>Our vision</strong></p>
+<h2 lang="en" class="en">Every task has an owner. Every result has evidence. Every approval has a reference.</h2>
+<p lang="en" class="en">See who is responsible, what has been submitted and reviewed, and what you actually approved, with the evidence and references recorded.</p>
+<p lang="en" class="en">Handoff Ledger is an open-source project that aims to turn fragmented collaboration between people and AI agents into a local, impartial accountability ledger: what happened, what is not yet verified, and who has the final decision.</p>
+<p lang="en" class="en">It is not a messaging or routing platform; those functions stay in your existing tools.</p>
 </header>
-<nav class="options" aria-label="اختيار اللغة · Choose your language">
-<a class="button" href="handoff-ar.html" lang="ar">شاهد العرض بالعربية</a>
-<a class="button secondary" href="handoff-en.html" lang="en" dir="ltr">View the English presentation</a>
+<nav class="options" aria-label="العرض التفاعلي والمستودع · Interactive tour and repository">
+<a class="button" href="handoff-ar.html" lang="ar">شاهد دورة التكليف بنفسك (العربية)</a>
+<a class="button secondary" href="handoff-en.html" lang="en" dir="ltr">See the assignment cycle yourself (English)</a>
+<a class="button secondary" href="https://github.com/mahmouedali9-commits/handoff-ledger" lang="ar">المستودع والتوثيق والتنزيل · GitHub</a>
 </nav>
+<section lang="ar" aria-label="نقاط القوة">
+<h2>لماذا هاند؟</h2>
+<ul>
+<li><strong>وضوح الأدلة:</strong> في التصميم المعتمد، التنبيه أو الاستلام أو الحجز لا يثبت بدء العمل؛ يلزم دليل مستقل للبدء.</li>
+<li><strong>قرار محدد:</strong> في 0.6.0، منفذ ومراجع ومالك بأدوار منفصلة، والاعتماد مرتبط بإصدار التسليم وبصمته. أسماء الأدوار لا تثبت الهوية.</li>
+<li><strong>سلامة قابلة للتحقق:</strong> سلسلة بصمات ونقاط تحقق يحتفظ بها المالك بشكل مستقل في 0.6.0، لكشف التعديل، لا لمنعه بصورة مطلقة. سلامة السجل لا تعني إثبات هوية من سجّل الواقعة.</li>
+<li><strong>محلي ومفتوح المصدر:</strong> نواة Python وSQLite برخصة MIT تعمل محليًا دون خدمة شبكة أو اعتماد على مزود ذكاء اصطناعي.</li>
+</ul>
+<h2>ما يعمل الآن وما نطوّره</h2>
+<p><strong>متاح في 0.6.0:</strong> سجل محلي، مراجعة مرتبطة بالإصدار والبصمة، وسلسلة بصمات ونقاط تحقق اختيارية. اجتاز الإصدار 108 اختبارات محلية.</p>
+<p><strong>تصميم معتمد، قيد التطوير:</strong> إثبات الهوية والصلاحيات، قبول وبدء موثّقان، نقطة تحقق مع كل قرار للمالك، ونسخة مستقلة دورية ليست توقيعًا للمالك. ليست ميزات عاملة في الإصدار الحالي.</p>
+</section>
+<section lang="en" class="en" aria-label="Project strengths">
+<h2>Why Handoff Ledger?</h2>
+<ul>
+<li><strong>Evidence clarity:</strong> In the approved design, a notification, receipt or task claim does not prove that work started; independent evidence of the start is required.</li>
+<li><strong>Clear decisions:</strong> v0.6.0 separates executor, reviewer and owner roles and binds approval to the submission version and digest. Role labels do not authenticate identity.</li>
+<li><strong>Verifiable integrity:</strong> v0.6.0 supports a local hash chain and independently retained checkpoints to detect inconsistent changes, not to make tampering impossible. Ledger integrity alone does not prove the identity of the person or agent who recorded an event.</li>
+<li><strong>Local and open source:</strong> A Python and SQLite core under MIT, with no network service or model provider dependency.</li>
+</ul>
+<h2>Available today and under development</h2>
+<p><strong>Available in v0.6.0:</strong> Local ledger, version- and digest-bound review, a hash chain and optional checkpoints. The release passed 108 local tests.</p>
+<p><strong>Approved design, under development:</strong> Verified identities and permissions, evidence-bound acceptance and start, a checkpoint on every owner decision, and independent periodic snapshots that are not owner signatures. These are not features of the current release.</p>
+</section>
 <footer>
-<p>عرض تفاعلي تعريفي بأمثلة وهمية. الإصدار الحالي يعمل محليًا، أما الربط بين المنصات فهو اتجاه تطوير مستقبلي.</p>
-<p lang="en" class="en">Illustrative data only. The current release runs locally; cross-platform integration is a proposed future direction.</p>
-<a href="https://github.com/mahmouedali9-commits/handoff-ledger" lang="en" dir="ltr">GitHub repository · MIT license</a>
+<p>العرض التفاعلي يشرح الفكرة بأمثلة وهمية؛ لا يمثل نظامًا تشغيليًا متصلًا.</p>
+<p lang="en" class="en">The interactive tour uses fictional examples; it is not a live connected system.</p>
 </footer>
 </main>
 </body>
